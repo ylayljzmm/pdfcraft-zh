@@ -41,6 +41,11 @@ def main():
     # Extract the embedded patch as LF bytes.
     m = re.search(r"CODE_PATCH = r'''(.*?)'''", pathlib.Path("pdfcraft-zh.py").read_text(encoding="utf-8"), re.S)
     patch = m.group(1).replace("\r\n", "\n")
+    has_trim = "LANGUAGES: [LangInfo; 4]" in patch
+    print(f"patch: {len(patch)} chars, contains 4-language hunk: {has_trim}")
+    if not has_trim:
+        print("ERROR: embedded patch lacks the language-trim hunk")
+        return 1
     patch_file = ROOT / "pdfcraft-zh.patch"
     patch_file.write_bytes(patch.encode("utf-8"))
 
