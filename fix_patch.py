@@ -52,9 +52,17 @@ def main():
     print("applying LF patch with git apply...")
     p = subprocess.run(["git", "apply", "--verbose", str(patch_file.resolve())],
                        cwd=str(SRC), capture_output=True, text=True)
-    print(p.stdout[-2000:])
+    print("git apply stdout:", p.stdout[-1500:])
+    print("git apply stderr:", p.stderr[-1500:])
+    print("git apply returncode:", p.returncode)
+    mod_after = SRC / "crates" / "ui-egui" / "src" / "i18n" / "mod.rs"
+    print("mod.rs exists after apply:", mod_after.is_file())
+    if mod_after.is_file():
+        txt = mod_after.read_text(encoding="utf-8", errors="replace")
+        print("mod.rs has 4-lang marker:", "LANGUAGES: [LangInfo; 4]" in txt)
+        print("mod.rs has es.tsv:", "es.tsv" in txt)
+        print("mod.rs first 3 lines:", repr(txt[:200]))
     if p.returncode != 0:
-        print(p.stderr[-2000:])
         return 1
 
     # Mirror the script's language trim step.
