@@ -36,14 +36,29 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path work | Out-Null
-          # Write the embedded LF patch as raw bytes so git apply works on Windows
-          # (both the repo copy and Python's write_text would turn it into CRLF).
-          # Let the script fetch sources + assets + apply patch (may partially miss on CRLF).
+          # Fetch sources + assets (the script's CRLF patch attempt may miss hunks).
           python pdfcraft-zh.py --dir "${{ github.workspace }}\work" --check
-          # Force a clean LF patch application if the script's own attempt missed hunks.
-          python fix_patch.py
-          if ($LASTEXITCODE -ne 0) { throw "Failed to apply the Chinese patch cleanly" }
-          Write-Host "Verified: interface trimmed to 4 languages"
+          # Overwrite with the pre-patched LF source files committed to this repo,
+          # so we never depend on git apply behaving consistently on Windows.
+          $files = @(
+            'crates/edit/src/lib.rs',
+            'crates/engine/src/lib.rs',
+            'crates/fonts/src/embedding.rs',
+            'crates/ocr/Cargo.toml',
+            'crates/ocr/src/lib.rs',
+            'crates/redact/src/lib.rs',
+            'crates/ui-egui/src/i18n/mod.rs',
+            'crates/ui-egui/src/system_fonts.rs'
+          )
+          foreach ($f in $files) { Copy-Item -Force "prepatched\$f" "work\pdfcraft\$f" }
+          $drop = @('ar.tsv','bg.tsv','cs.tsv','de.tsv','el.tsv','es.tsv','fr.tsv','hu.tsv','it.tsv','kk.tsv','lt.tsv','pl.tsv','pt-br.tsv','ru.tsv','sl.tsv','te.tsv','tr.tsv','uk.tsv','vi.tsv')
+          foreach ($n in $drop) {
+            $p = "work\pdfcraft\crates\ui-egui\src\i18n\$n"
+            if (Test-Path $p) { Remove-Item -Force $p }
+          }
+          $mod = Get-Content -Raw "work\pdfcraft\crates\ui-egui\src\i18n\mod.rs"
+          if ($mod -notmatch 'LANGUAGES: \[LangInfo; 4\]') { throw "Pre-patched source is not trimmed" }
+          Write-Host "Verified: using committed pre-patched source (4 languages)"
 
       - name: Build PdfCraft (MSVC, no GNU toolchain hacks needed)
         shell: pwsh
