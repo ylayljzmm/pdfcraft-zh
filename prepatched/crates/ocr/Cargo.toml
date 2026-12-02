@@ -1,0 +1,21 @@
+# Modified by pdfcraft-zh — a Chinese-localisation patch of PdfCraft.
+# Change: switches the OCR engine to ocrs-cjk, adds rten onnx_format.
+# Full list of changes: licenses/DERIVATION.txt in the built application.
+# Upstream: https://github.com/storytold/pdfcraft (MIT OR Apache-2.0).
+[package]
+name = "pdfcraft-ocr"
+description = "Scan & OCR: recognise text in page images (ocrs) and write it as an invisible, searchable text layer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pdfcraft-fonts = { workspace = true }
+ocrs-cjk = { path = "../../../vendor/ocrs-cjk/ocrs", default-features = false, features = ["onnx"] }
+rten = { version = "0.26.0", default-features = false, features = ["rten_format", "onnx_format"] }
+thiserror.workspace = true
