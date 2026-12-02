@@ -1,0 +1,90 @@
+name: Build PdfCraft-zh installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install Rust (MSVC toolchain)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Prepare sources and assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path work | Out-Null
+          Copy-Item -Force .\pdfcraft-zh.patch .\work\pdfcraft-zh.patch
+          python pdfcraft-zh.py --dir "${{ github.workspace }}\work" --check
+
+      - name: Build PdfCraft (MSVC, no GNU toolchain hacks needed)
+        shell: pwsh
+        run: |
+          $env:CRAFT_FONTS_DIR = "${{ github.workspace }}\work\craft-fonts"
+          cd "${{ github.workspace }}\work\pdfcraft"
+          cargo build --release -j 4 -p pdfcraft -p pdfcraft-cli
+          Copy-Item -Force target\release\pdfcraft.exe target\release\pdfcraft
+          Copy-Item -Force target\release\pdfcraft-cli.exe target\release\pdfcraft-cli
+
+      - name: Stage installed app files
+        shell: pwsh
+        run: |
+          python pdfcraft-zh.py --dir "${{ github.workspace }}\work"
+
+      - name: Assemble installer payload
+        shell: pwsh
+        run: |
+          $payload = "${{ github.workspace }}\payload"
+          $installed = Join-Path $env:LOCALAPPDATA "PdfCraft-zh"
+          New-Item -ItemType Directory -Force -Path $payload | Out-Null
+          Copy-Item -Force "$installed\pdfcraft.exe" "$payload\pdfcraft.exe"
+          Copy-Item -Force "$installed\portable.txt" "$payload\portable.txt"
+          Copy-Item -Recurse -Force "$installed\models" "$payload\models"
+          Copy-Item -Recurse -Force "$installed\licenses" "$payload\licenses"
+          Copy-Item -Force .\README.md "$payload\README.md"
+          Copy-Item -Force .\README.zh-CN.md "$payload\README.zh-CN.md"
+          Copy-Item -Force .\LICENSE "$payload\LICENSE"
+          Copy-Item -Force .\COMPLIANCE.md "$payload\COMPLIANCE.md"
+          Copy-Item -Force .\COMPLIANCE.zh-CN.md "$payload\COMPLIANCE.zh-CN.md"
+          if (Test-Path .\docs) { Copy-Item -Recurse -Force .\docs "$payload\docs" }
+          if (Test-Path .\assets) { Copy-Item -Recurse -Force .\assets "$payload\assets" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path output | Out-Null
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" ".\installer.iss"
+
+      - name: Publish installer to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: installer-latest
+          name: PdfCraft-zh Installer
+          body: |
+            Windows installer for PdfCraft-zh (Chinese fonts / UI / PP-OCRv5 Chinese OCR).
+            Built by GitHub Actions on windows-latest. Default install path: D:\PdfCraft-zh.
+          files: output\PdfCraft-zh-Setup.exe
+          generate_release_notes: false
