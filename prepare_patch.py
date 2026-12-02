@@ -6,7 +6,7 @@ src = pathlib.Path("pdfcraft-zh.py").read_text(encoding="utf-8")
 m = re.search(r"CODE_PATCH = r'''(.*?)'''", src, re.S)
 if not m:
     raise SystemExit("CODE_PATCH not found in pdfcraft-zh.py")
-patch = m.group(1)
+patch = m.group(1).replace("\r\n", "\n")
 out = pathlib.Path("work/pdfcraft-zh.patch")
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_bytes(patch.encode("utf-8"))
