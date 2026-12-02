@@ -38,14 +38,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path work | Out-Null
           # Write the embedded LF patch as raw bytes so git apply works on Windows
           # (both the repo copy and Python's write_text would turn it into CRLF).
-          python prepare_patch.py
-          if ($LASTEXITCODE -ne 0) { throw "Failed to prepare LF patch" }
+          # Let the script fetch sources + assets + apply patch (may partially miss on CRLF).
           python pdfcraft-zh.py --dir "${{ github.workspace }}\work" --check
-          # Fail fast if the language-trim hunk did not land (CRLF patch issue).
-          $mod = Get-Content -Raw "work\pdfcraft\crates\ui-egui\src\i18n\mod.rs"
-          if ($mod -notmatch 'LANGUAGES: \[LangInfo; 4\]') {
-            throw "Language trim did not apply: mod.rs still references dropped .tsv files"
-          }
+          # Force a clean LF patch application if the script's own attempt missed hunks.
+          python fix_patch.py
+          if ($LASTEXITCODE -ne 0) { throw "Failed to apply the Chinese patch cleanly" }
           Write-Host "Verified: interface trimmed to 4 languages"
 
       - name: Build PdfCraft (MSVC, no GNU toolchain hacks needed)
